@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scroll Bug Bounty | Testnet</title>
+  <link rel="stylesheet" href="13svqqn_tv061.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d0d; color: #fff; font-family: Rubik, ui-sans-serif, system-ui, sans-serif; line-height: 1.6; }
+
+    .site-header { position: sticky; top: 0; z-index: 100; background: #0d0d0d; border-bottom: 1px solid #374151; }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 70px; }
+    .header-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .logo-icon { width: 36px; height: 36px; background: #EEB940; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #000; flex-shrink: 0; }
+    .logo-text { font-size: 17px; font-weight: 600; color: #fff; white-space: nowrap; }
+    .site-nav { display: flex; align-items: center; gap: 28px; }
+    .nav-link { color: #9CA3AF; text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.2s; white-space: nowrap; }
+    .nav-link:hover { color: #fff; }
+    .nav-link.active { color: #EEB940; border-bottom: 2px solid #EEB940; padding-bottom: 2px; }
+    .btn-submit { background: #EEB940; color: #000; border: none; border-radius: 9999px; padding: 8px 24px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; transition: background 0.2s; }
+    .btn-submit:hover { background: #D97706; }
+    .hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; background: none; border: none; padding: 4px; }
+    .hamburger span { display: block; width: 24px; height: 2px; background: #fff; border-radius: 2px; }
+    .mobile-nav { display: none; position: fixed; top: 70px; left: 0; right: 0; background: #0d0d0d; border-bottom: 1px solid #374151; z-index: 99; padding: 16px 24px; flex-direction: column; gap: 16px; }
+    .mobile-nav.open { display: flex; }
+
+    .page-hero { background: linear-gradient(180deg, #0d0d0d 0%, #111827 100%); padding: 60px 24px 48px; border-bottom: 1px solid #374151; }
+    .page-hero-inner { max-width: 1200px; margin: 0 auto; }
+    .page-hero .breadcrumb { color: #9CA3AF; font-size: 13px; margin-bottom: 16px; }
+    .page-hero .breadcrumb a { color: #9CA3AF; text-decoration: none; }
+    .page-hero .breadcrumb a:hover { color: #EEB940; }
+    .page-hero h1 { font-size: clamp(24px, 4vw, 40px); font-weight: 700; color: #fff; margin-bottom: 12px; }
+    .page-hero p { color: #9CA3AF; font-size: 16px; max-width: 700px; }
+
+    .main-wrapper { max-width: 1200px; margin: 0 auto; padding: 48px 24px; display: grid; grid-template-columns: 1fr 300px; gap: 40px; align-items: start; }
+    .content-col { min-width: 0; }
+    .sidebar { position: sticky; top: 90px; display: flex; flex-direction: column; gap: 16px; }
+
+    .section { margin-bottom: 48px; }
+    .section-title { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #374151; }
+    .section-text { color: #9CA3AF; font-size: 15px; margin-bottom: 16px; }
+    .section-card { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 24px; margin-bottom: 16px; }
+    .section-card h3 { color: #fff; font-size: 16px; font-weight: 600; margin-bottom: 10px; }
+    .section-card p { color: #9CA3AF; font-size: 14px; }
+    .subsection-title { font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 12px; margin-top: 28px; }
+
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .info-item { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 16px; }
+    .info-item .label { font-size: 12px; color: #9CA3AF; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .info-item .value { font-size: 14px; color: #EEB940; font-weight: 600; font-family: monospace; word-break: break-all; }
+
+    code.inline { background: #191919; border: 1px solid #374151; padding: 3px 8px; border-radius: 4px; font-size: 13px; color: #EEB940; }
+    .code-block { background: #111; border: 1px solid #374151; border-radius: 5px; padding: 20px; margin: 16px 0; font-family: monospace; font-size: 13px; color: #9CA3AF; overflow-x: auto; line-height: 1.8; }
+    .code-block .comment { color: #4B5563; }
+
+    .bullet-list { list-style: none; padding: 0; }
+    .bullet-list li { color: #9CA3AF; font-size: 14px; padding: 6px 0 6px 24px; position: relative; }
+    .bullet-list li::before { content: "→"; position: absolute; left: 0; color: #EEB940; font-weight: 600; }
+
+    .steps-list { list-style: none; padding: 0; counter-reset: step; }
+    .steps-list li { color: #9CA3AF; font-size: 14px; padding: 10px 0 10px 48px; position: relative; border-bottom: 1px solid #374151; counter-increment: step; }
+    .steps-list li:last-child { border-bottom: none; }
+    .steps-list li::before { content: counter(step); position: absolute; left: 0; top: 10px; width: 28px; height: 28px; background: #EEB940; color: #000; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+
+    .allowed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .allowed-item { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 16px; }
+    .allowed-item .icon { font-size: 22px; margin-bottom: 8px; }
+    .allowed-item h4 { color: #fff; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .allowed-item p { color: #9CA3AF; font-size: 13px; }
+
+    .warning-box { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 5px; padding: 16px 20px; margin: 16px 0; }
+    .warning-box p { color: #f87171; font-size: 14px; }
+    .info-box { background: rgba(34,197,94,0.07); border: 1px solid rgba(34,197,94,0.25); border-radius: 5px; padding: 16px 20px; margin: 16px 0; }
+    .info-box p { color: #86efac; font-size: 14px; }
+
+    .sidebar-card { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 20px; }
+    .sidebar-card h3 { color: #fff; font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+    .status-pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 9999px; padding: 4px 12px; font-size: 12px; color: #22c55e; font-weight: 600; }
+    .status-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; display: inline-block; }
+
+    footer { background: #0d0d0d; border-top: 1px solid #374151; padding: 64px 24px 32px; margin-top: 40px; }
+    .footer-inner { max-width: 1200px; margin: 0 auto; }
+    .footer-top { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 48px; }
+    .footer-brand p { color: #9CA3AF; font-size: 14px; margin-top: 12px; max-width: 260px; }
+    .footer-col h4 { color: #fff; font-size: 12px; font-weight: 600; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.1em; }
+    .footer-col a { display: block; color: #9CA3AF; text-decoration: none; font-size: 14px; margin-bottom: 10px; transition: color 0.2s; }
+    .footer-col a:hover { color: #EEB940; }
+    .footer-bottom { border-top: 1px solid #374151; padding-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .footer-bottom p { color: #9CA3AF; font-size: 13px; }
+    .footer-bottom a { color: #9CA3AF; text-decoration: none; }
+    .footer-bottom a:hover { color: #EEB940; }
+
+    @media (max-width: 1024px) { .main-wrapper { grid-template-columns: 1fr; } .sidebar { position: static; } }
+    @media (max-width: 768px) { .site-nav, .btn-submit { display: none; } .hamburger { display: flex; } .info-grid { grid-template-columns: 1fr; } .allowed-grid { grid-template-columns: 1fr; } .footer-top { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px) { .footer-top { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="header-logo">
+        <div class="logo-icon">S</div>
+        <span class="logo-text">Scroll Bug Bounty</span>
+      </a>
+      <nav class="site-nav">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="mainnet.html" class="nav-link">Mainnet</a>
+        <a href="testnet.html" class="nav-link active">Testnet</a>
+        <a href="smart-contracts.html" class="nav-link">Smart Contracts</a>
+        <a href="rewards.html" class="nav-link">Rewards</a>
+        <a href="documentation.html" class="nav-link">Documentation</a>
+      </nav>
+      <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener">Submit Report</a>
+      <button class="hamburger" onclick="document.getElementById('mobileNav').classList.toggle('open')" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+  <nav class="mobile-nav" id="mobileNav">
+    <a href="index.html" class="nav-link">Overview</a>
+    <a href="mainnet.html" class="nav-link">Mainnet</a>
+    <a href="testnet.html" class="nav-link active">Testnet</a>
+    <a href="smart-contracts.html" class="nav-link">Smart Contracts</a>
+    <a href="rewards.html" class="nav-link">Rewards</a>
+    <a href="documentation.html" class="nav-link">Documentation</a>
+    <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener" style="text-align:center; margin-top:8px;">Submit Report</a>
+  </nav>
+
+  <div class="page-hero">
+    <div class="page-hero-inner">
+      <p class="breadcrumb"><a href="index.html">Overview</a> / Testnet</p>
+      <h1>Testnet — Scroll Sepolia</h1>
+      <p>Scroll Sepolia is the only live network where active security testing is permitted. All tests interacting with a live network must be conducted here only.</p>
+    </div>
+  </div>
+
+  <div class="main-wrapper">
+    <main class="content-col">
+
+      <section class="section" id="overview">
+        <h2 class="section-title">Testnet Overview</h2>
+        <p class="section-text">
+          Scroll Sepolia is the official public testnet for the Scroll zkEVM Layer 2 network. It mirrors the mainnet architecture and runs the same node software, bridge contracts, and proof system — making it the ideal environment for security researchers to test hypotheses, verify attack paths, and produce reproducible Proof of Concepts without risking real funds.
+        </p>
+        <p class="section-text">
+          All security tests that interact with a live network MUST be conducted exclusively on Scroll Sepolia. Testing on Scroll mainnet or any other live network is strictly prohibited and constitutes an immediate disqualifying violation of the program rules.
+        </p>
+        <div class="info-grid">
+          <div class="info-item">
+            <div class="label">Chain ID</div>
+            <div class="value">534351</div>
+          </div>
+          <div class="info-item">
+            <div class="label">RPC Endpoint</div>
+            <div class="value">https://sepolia-rpc.scroll.io</div>
+          </div>
+          <div class="info-item">
+            <div class="label">Block Explorer</div>
+            <div class="value">https://sepolia.scrollscan.com</div>
+          </div>
+          <div class="info-item">
+            <div class="label">Faucet</div>
+            <div class="value">docs.scroll.io/en/user-guide/faucet/</div>
+          </div>
+        </div>
+        <div class="info-box" style="margin-top:20px;">
+          <p>✅ <strong>Scroll Sepolia is the approved testing environment.</strong> You may interact with live testnet contracts, submit transactions, test bridge flows, and observe sequencer behavior. Testnet ETH has no monetary value.</p>
+        </div>
+      </section>
+
+      <section class="section" id="allowed">
+        <h2 class="section-title">Allowed Testing on Testnet</h2>
+        <p class="section-text">The following categories of testing are explicitly permitted on Scroll Sepolia:</p>
+        <div class="allowed-grid">
+          <div class="allowed-item">
+            <div class="icon">🌉</div>
+            <h4>Bridge Flow Testing</h4>
+            <p>End-to-end bridge deposit and withdrawal testing between Sepolia L1 and Scroll Sepolia L2. Test edge cases in message passing and token gateway contracts.</p>
+          </div>
+          <div class="allowed-item">
+            <div class="icon">📝</div>
+            <h4>Smart Contract Interaction</h4>
+            <p>Interact with all deployed testnet contracts. Deploy your own contracts to test interactions with Scroll system contracts in realistic conditions.</p>
+          </div>
+          <div class="allowed-item">
+            <div class="icon">🔍</div>
+            <h4>Sequencer Behavior</h4>
+            <p>Observe sequencer transaction ordering, batch submission timing, and response to edge-case transactions. Monitor via the Scrollscan Sepolia explorer.</p>
+          </div>
+          <div class="allowed-item">
+            <div class="icon">🔌</div>
+            <h4>RPC Endpoint Fuzzing</h4>
+            <p>Low-rate fuzzing of JSON-RPC endpoints to find parsing errors or unexpected behaviors. Keep request rates reasonable — no mass traffic generation.</p>
+          </div>
+          <div class="allowed-item">
+            <div class="icon">🔐</div>
+            <h4>ZK Proof Testing</h4>
+            <p>Trigger ZK proof generation for specific transactions and observe prover behavior. Test with crafted bytecode or unusual EVM operations.</p>
+          </div>
+          <div class="allowed-item">
+            <div class="icon">⚙️</div>
+            <h4>Node Configuration Research</h4>
+            <p>Run a local Scroll node synced to Sepolia and test node-level behaviors. Examine p2p gossip, state sync, and block propagation.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="getting-eth">
+        <h2 class="section-title">Getting Testnet ETH</h2>
+        <p class="section-text">Follow these steps to obtain Scroll Sepolia ETH for testing:</p>
+        <ol class="steps-list">
+          <li>Visit the Scroll Sepolia faucet at <a href="https://docs.scroll.io/en/user-guide/faucet/" target="_blank" rel="noopener" style="color:#EEB940;">docs.scroll.io/en/user-guide/faucet/</a> or use the Sepolia ETH faucets such as sepoliafaucet.com or the Alchemy Sepolia faucet.</li>
+          <li>Bridge Sepolia ETH to Scroll Sepolia via the official bridge at <a href="https://scroll.io/bridge" target="_blank" rel="noopener" style="color:#EEB940;">scroll.io/bridge</a>. Select the Sepolia → Scroll Sepolia direction and confirm the transaction.</li>
+          <li>Confirm receipt of bridged ETH on Scrollscan Sepolia at <a href="https://sepolia.scrollscan.com" target="_blank" rel="noopener" style="color:#EEB940;">sepolia.scrollscan.com</a>. Bridge transactions typically complete within 5–15 minutes.</li>
+          <li>Configure your wallet or development environment with the Scroll Sepolia network settings. You are now ready to begin testing.</li>
+        </ol>
+
+        <h3 class="subsection-title">RPC Configuration</h3>
+        <div class="code-block">
+          <span class="comment"># Scroll Sepolia network configuration</span><br>
+          Network Name: Scroll Sepolia<br>
+          RPC URL: https://sepolia-rpc.scroll.io<br>
+          Chain ID: 534351<br>
+          Currency Symbol: ETH<br>
+          Block Explorer: https://sepolia.scrollscan.com<br><br>
+          <span class="comment"># Or configure in foundry.toml for Foundry projects</span><br>
+          [rpc_endpoints]<br>
+          scroll_sepolia = "https://sepolia-rpc.scroll.io"
+        </div>
+      </section>
+
+      <section class="section" id="not-allowed">
+        <h2 class="section-title">What Is Not Allowed on Testnet</h2>
+        <div class="warning-box">
+          <p><strong>The following actions are prohibited even on testnet and constitute program violations:</strong></p>
+        </div>
+        <ul class="bullet-list" style="margin-top:16px;">
+          <li>DoS or DDoS attacks against Scroll Sepolia RPC endpoints, sequencer, or any shared infrastructure</li>
+          <li>Mass automated traffic generation that degrades network performance for other users</li>
+          <li>Phishing simulations that target real users of the Scroll Sepolia testnet</li>
+          <li>Exploiting or draining other researchers' or users' testnet funds without explicit written consent</li>
+          <li>Public disclosure of a vulnerability discovered on testnet before coordinated disclosure is complete</li>
+          <li>Deploying malicious contracts designed to persist and harm other testnet users</li>
+          <li>Testing third-party services or infrastructure not maintained by Scroll</li>
+        </ul>
+      </section>
+
+      <section class="section" id="submission">
+        <h2 class="section-title">Submission Guidelines for Testnet Bugs</h2>
+        <p class="section-text">When submitting a vulnerability discovered through testnet testing, your report must include the following information to be considered valid:</p>
+        <ul class="bullet-list">
+          <li>Transaction hashes on Scroll Sepolia demonstrating the vulnerability</li>
+          <li>Block numbers where the relevant transactions were included</li>
+          <li>Complete step-by-step reproduction instructions that another researcher can follow independently</li>
+          <li>Screenshots or log output showing the vulnerability's impact</li>
+          <li>A working Proof of Concept (required for Medium severity and above) — must be a runnable Foundry or Hardhat test</li>
+          <li>An assessment of whether the same vulnerability exists on mainnet, with reasoning</li>
+          <li>Submit all reports through the Immunefi platform: <a href="https://immunefi.com/bug-bounty/scroll/" target="_blank" rel="noopener" style="color:#EEB940;">immunefi.com/bug-bounty/scroll/</a></li>
+        </ul>
+      </section>
+
+    </main>
+
+    <aside class="sidebar">
+      <div class="sidebar-card">
+        <h3>Sepolia Network</h3>
+        <div style="font-size:13px; color:#9CA3AF; line-height:2.2;">
+          <div>Chain ID: <span style="color:#EEB940;">534351</span></div>
+          <div>Status: <span style="color:#22c55e; font-weight:600;">● Permitted</span></div>
+          <div>Faucet: <a href="https://docs.scroll.io/en/user-guide/faucet/" target="_blank" rel="noopener" style="color:#EEB940; text-decoration:none;">Available</a></div>
+        </div>
+      </div>
+      <div class="sidebar-card">
+        <h3>Testing Status</h3>
+        <div class="status-pill">
+          <span class="status-dot"></span>
+          Testnet Testing: Allowed
+        </div>
+        <div style="margin-top:10px; display:inline-flex; align-items:center; gap:6px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:9999px; padding:4px 12px; font-size:12px; color:#f87171; font-weight:600;">
+          ✕ Mainnet Testing: Prohibited
+        </div>
+      </div>
+      <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener" style="display:block; text-align:center; border-radius:5px; padding:14px 24px; font-size:15px;">
+        Submit Report →
+      </a>
+      <div class="sidebar-card">
+        <h3>Related Pages</h3>
+        <a href="mainnet.html" style="display:block; color:#9CA3AF; text-decoration:none; font-size:14px; padding:6px 0; border-bottom:1px solid #374151;">Mainnet Assets</a>
+        <a href="smart-contracts.html" style="display:block; color:#9CA3AF; text-decoration:none; font-size:14px; padding:6px 0; border-bottom:1px solid #374151;">Smart Contracts</a>
+        <a href="documentation.html" style="display:block; color:#9CA3AF; text-decoration:none; font-size:14px; padding:6px 0;">Documentation</a>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a href="index.html" class="header-logo" style="display:inline-flex; margin-bottom:12px;">
+            <div class="logo-icon">S</div>
+            <span class="logo-text">Scroll Bug Bounty</span>
+          </a>
+          <p>Securing the zkEVM frontier. Report vulnerabilities, earn rewards, help protect billions in bridged assets.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Program</h4>
+          <a href="index.html">Overview</a>
+          <a href="mainnet.html">Mainnet</a>
+          <a href="testnet.html">Testnet</a>
+        </div>
+        <div class="footer-col">
+          <h4>Assets</h4>
+          <a href="smart-contracts.html">Smart Contracts</a>
+          <a href="mainnet.html#blockchain">Blockchain/DLT</a>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <a href="documentation.html">Documentation</a>
+          <a href="rewards.html">Rewards</a>
+          <a href="https://github.com/scroll-tech" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 Scroll Bug Bounty · Powered by Immunefi</p>
+        <a href="#">Privacy Policy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
