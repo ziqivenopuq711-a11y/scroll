@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scroll Bug Bounty | Smart Contracts</title>
+  <link rel="stylesheet" href="13svqqn_tv061.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d0d; color: #fff; font-family: Rubik, ui-sans-serif, system-ui, sans-serif; line-height: 1.6; }
+
+    .site-header { position: sticky; top: 0; z-index: 100; background: #0d0d0d; border-bottom: 1px solid #374151; }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 70px; }
+    .header-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .logo-icon { width: 36px; height: 36px; background: #EEB940; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #000; flex-shrink: 0; }
+    .logo-text { font-size: 17px; font-weight: 600; color: #fff; white-space: nowrap; }
+    .site-nav { display: flex; align-items: center; gap: 28px; }
+    .nav-link { color: #9CA3AF; text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.2s; white-space: nowrap; }
+    .nav-link:hover { color: #fff; }
+    .nav-link.active { color: #EEB940; border-bottom: 2px solid #EEB940; padding-bottom: 2px; }
+    .btn-submit { background: #EEB940; color: #000; border: none; border-radius: 9999px; padding: 8px 24px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; transition: background 0.2s; }
+    .btn-submit:hover { background: #D97706; }
+    .hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; background: none; border: none; padding: 4px; }
+    .hamburger span { display: block; width: 24px; height: 2px; background: #fff; border-radius: 2px; }
+    .mobile-nav { display: none; position: fixed; top: 70px; left: 0; right: 0; background: #0d0d0d; border-bottom: 1px solid #374151; z-index: 99; padding: 16px 24px; flex-direction: column; gap: 16px; }
+    .mobile-nav.open { display: flex; }
+
+    .page-hero { background: linear-gradient(180deg, #0d0d0d 0%, #111827 100%); padding: 60px 24px 48px; border-bottom: 1px solid #374151; }
+    .page-hero-inner { max-width: 1200px; margin: 0 auto; }
+    .page-hero .breadcrumb { color: #9CA3AF; font-size: 13px; margin-bottom: 16px; }
+    .page-hero .breadcrumb a { color: #9CA3AF; text-decoration: none; }
+    .page-hero .breadcrumb a:hover { color: #EEB940; }
+    .page-hero h1 { font-size: clamp(24px, 4vw, 40px); font-weight: 700; color: #fff; margin-bottom: 12px; }
+    .page-hero p { color: #9CA3AF; font-size: 16px; max-width: 700px; }
+
+    .main-wrapper { max-width: 1200px; margin: 0 auto; padding: 48px 24px; display: grid; grid-template-columns: 1fr 300px; gap: 40px; align-items: start; }
+    .content-col { min-width: 0; }
+    .sidebar { position: sticky; top: 90px; display: flex; flex-direction: column; gap: 16px; }
+
+    .section { margin-bottom: 48px; }
+    .section-title { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #374151; }
+    .section-text { color: #9CA3AF; font-size: 15px; margin-bottom: 16px; }
+    .subsection-title { font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 12px; margin-top: 28px; }
+
+    /* Contracts table */
+    .scope-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    .scope-table th { background: #191919; border: 1px solid #374151; padding: 12px 16px; text-align: left; font-size: 12px; font-weight: 600; color: #9CA3AF; text-transform: uppercase; letter-spacing: 0.05em; }
+    .scope-table td { border: 1px solid #374151; padding: 12px 16px; color: #fff; vertical-align: middle; }
+    .scope-table tr:nth-child(even) td { background: #111; }
+    .addr { font-family: monospace; font-size: 12px; color: #9CA3AF; word-break: break-all; }
+
+    .risk-badge { display: inline-block; border-radius: 9999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+    .risk-critical { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+    .risk-high { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid rgba(249,115,22,0.3); }
+    .risk-medium { background: rgba(238,185,64,0.15); color: #EEB940; border: 1px solid rgba(238,185,64,0.3); }
+
+    /* Vulnerability cards */
+    .vuln-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .vuln-card { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 20px; transition: border-color 0.2s; }
+    .vuln-card:hover { border-color: #EEB940; }
+    .vuln-card .vuln-icon { font-size: 28px; margin-bottom: 10px; }
+    .vuln-card h4 { color: #fff; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+    .vuln-card p { color: #9CA3AF; font-size: 13px; line-height: 1.6; }
+
+    /* Reward calc */
+    .reward-calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .reward-calc-card { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 20px; }
+    .reward-calc-card.critical-card { border-color: rgba(239,68,68,0.4); }
+    .reward-calc-card.high-card { border-color: rgba(249,115,22,0.4); }
+    .reward-calc-card h4 { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+    .reward-calc-card.critical-card h4 { color: #f87171; }
+    .reward-calc-card.high-card h4 { color: #fb923c; }
+    .reward-calc-card p { color: #9CA3AF; font-size: 13px; line-height: 1.6; margin-bottom: 8px; }
+    .reward-calc-card .formula { color: #EEB940; font-family: monospace; font-size: 13px; background: #111; padding: 8px 12px; border-radius: 4px; margin: 10px 0; }
+    .reward-calc-card .max-amount { font-size: 20px; font-weight: 700; }
+    .reward-calc-card.critical-card .max-amount { color: #f87171; }
+    .reward-calc-card.high-card .max-amount { color: #fb923c; }
+
+    /* PoC template */
+    .code-block { background: #111; border: 1px solid #374151; border-radius: 5px; padding: 20px; margin: 16px 0; font-family: monospace; font-size: 13px; color: #9CA3AF; overflow-x: auto; line-height: 1.8; }
+    .code-block .comment { color: #4B5563; }
+    .code-block .keyword { color: #93c5fd; }
+    .code-block .string { color: #86efac; }
+    .code-block .fn { color: #fcd34d; }
+
+    .poc-req-list { list-style: none; padding: 0; }
+    .poc-req-list li { color: #9CA3AF; font-size: 14px; padding: 8px 0 8px 24px; position: relative; border-bottom: 1px solid #374151; }
+    .poc-req-list li:last-child { border-bottom: none; }
+    .poc-req-list li::before { content: "✓"; position: absolute; left: 0; color: #22c55e; font-weight: 700; }
+
+    .warning-box { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 5px; padding: 16px 20px; margin: 16px 0; }
+    .warning-box p { color: #f87171; font-size: 14px; }
+
+    .sidebar-card { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 20px; }
+    .sidebar-card h3 { color: #fff; font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+    .sidebar-link { display: block; color: #9CA3AF; text-decoration: none; font-size: 14px; padding: 8px 0; border-bottom: 1px solid #374151; transition: color 0.2s; }
+    .sidebar-link:last-child { border-bottom: none; }
+    .sidebar-link:hover { color: #EEB940; }
+    .reward-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #374151; }
+    .reward-row:last-child { border-bottom: none; }
+    .reward-tier-name { font-size: 13px; color: #9CA3AF; }
+
+    footer { background: #0d0d0d; border-top: 1px solid #374151; padding: 64px 24px 32px; margin-top: 40px; }
+    .footer-inner { max-width: 1200px; margin: 0 auto; }
+    .footer-top { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 48px; }
+    .footer-brand p { color: #9CA3AF; font-size: 14px; margin-top: 12px; max-width: 260px; }
+    .footer-col h4 { color: #fff; font-size: 12px; font-weight: 600; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.1em; }
+    .footer-col a { display: block; color: #9CA3AF; text-decoration: none; font-size: 14px; margin-bottom: 10px; transition: color 0.2s; }
+    .footer-col a:hover { color: #EEB940; }
+    .footer-bottom { border-top: 1px solid #374151; padding-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .footer-bottom p { color: #9CA3AF; font-size: 13px; }
+    .footer-bottom a { color: #9CA3AF; text-decoration: none; }
+    .footer-bottom a:hover { color: #EEB940; }
+
+    @media (max-width: 1024px) { .main-wrapper { grid-template-columns: 1fr; } .sidebar { position: static; } }
+    @media (max-width: 900px) { .scope-table { font-size: 13px; } }
+    @media (max-width: 768px) { .site-nav, .btn-submit { display: none; } .hamburger { display: flex; } .vuln-grid { grid-template-columns: 1fr; } .reward-calc-grid { grid-template-columns: 1fr; } .footer-top { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px) { .footer-top { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="header-logo">
+        <div class="logo-icon">S</div>
+        <span class="logo-text">Scroll Bug Bounty</span>
+      </a>
+      <nav class="site-nav">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="mainnet.html" class="nav-link">Mainnet</a>
+        <a href="testnet.html" class="nav-link">Testnet</a>
+        <a href="smart-contracts.html" class="nav-link active">Smart Contracts</a>
+        <a href="rewards.html" class="nav-link">Rewards</a>
+        <a href="documentation.html" class="nav-link">Documentation</a>
+      </nav>
+      <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener">Submit Report</a>
+      <button class="hamburger" onclick="document.getElementById('mobileNav').classList.toggle('open')" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+  <nav class="mobile-nav" id="mobileNav">
+    <a href="index.html" class="nav-link">Overview</a>
+    <a href="mainnet.html" class="nav-link">Mainnet</a>
+    <a href="testnet.html" class="nav-link">Testnet</a>
+    <a href="smart-contracts.html" class="nav-link active">Smart Contracts</a>
+    <a href="rewards.html" class="nav-link">Rewards</a>
+    <a href="documentation.html" class="nav-link">Documentation</a>
+    <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener" style="text-align:center; margin-top:8px;">Submit Report</a>
+  </nav>
+
+  <div class="page-hero">
+    <div class="page-hero-inner">
+      <p class="breadcrumb"><a href="index.html">Overview</a> / Smart Contracts</p>
+      <h1>Smart Contracts</h1>
+      <p>Scroll deploys critical bridge and rollup contracts on Ethereum L1 and gateway contracts on L2. These contracts manage hundreds of millions in bridged assets.</p>
+    </div>
+  </div>
+
+  <div class="main-wrapper">
+    <main class="content-col">
+
+      <section class="section" id="overview">
+        <h2 class="section-title">Smart Contracts Overview</h2>
+        <p class="section-text">
+          Scroll deploys a set of critical bridge and rollup contracts on Ethereum L1 and corresponding gateway contracts on L2. The L1 contracts manage the rollup state, verify ZK proofs, and custody bridged assets. The L2 gateway contracts handle token bridging, message passing, and ERC-20/ETH deposits and withdrawals.
+        </p>
+        <p class="section-text">
+          These contracts collectively manage a significant amount of bridged assets, making them a primary target for security research. The most impactful vulnerability classes include: unauthorized extraction of funds from bridge contracts, unauthorized minting of tokens on L2, manipulation of bridge message queues, bypassing ZK proof verification, and access control vulnerabilities in upgrade mechanisms. Security researchers should focus on these vectors when reviewing the Scroll contract suite.
+        </p>
+      </section>
+
+      <section class="section" id="contracts">
+        <h2 class="section-title">In-Scope Contracts</h2>
+        <p class="section-text">The following contracts are in scope for the Smart Contracts category of the Scroll Bug Bounty Program:</p>
+        <div style="overflow-x:auto;">
+          <table class="scope-table">
+            <thead>
+              <tr>
+                <th>Contract Name</th>
+                <th>Network</th>
+                <th>Address</th>
+                <th>Risk Level</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>L1ScrollMessenger</strong></td>
+                <td>Ethereum L1</td>
+                <td class="addr">0x6774Bcbd5ceCeF1336b5300fb5186a12DDD8b367</td>
+                <td><span class="risk-badge risk-critical">Critical</span></td>
+              </tr>
+              <tr>
+                <td><strong>L2ScrollMessenger</strong></td>
+                <td>Scroll L2</td>
+                <td class="addr">0x781e90f1c8FC4611c9b7497C3B47F99Ef6969CbC</td>
+                <td><span class="risk-badge risk-critical">Critical</span></td>
+              </tr>
+              <tr>
+                <td><strong>L1GatewayRouter</strong></td>
+                <td>Ethereum L1</td>
+                <td class="addr">0xF8B1378579659D8F7EE5f3C929c2f3E332E41Fd6</td>
+                <td><span class="risk-badge risk-critical">Critical</span></td>
+              </tr>
+              <tr>
+                <td><strong>L2GatewayRouter</strong></td>
+                <td>Scroll L2</td>
+                <td class="addr">0x4C0926FF5252A435FD19e10ED15e5a249Ba19d79</td>
+                <td><span class="risk-badge risk-critical">Critical</span></td>
+              </tr>
+              <tr>
+                <td><strong>ScrollChain (Rollup)</strong></td>
+                <td>Ethereum L1</td>
+                <td class="addr">0xa13BAF47339d63B743e7Da8741db5456DAc1E556</td>
+                <td><span class="risk-badge risk-critical">Critical</span></td>
+              </tr>
+              <tr>
+                <td><strong>ZkEvmVerifierV1</strong></td>
+                <td>Ethereum L1</td>
+                <td class="addr">0x585DfaD7bF4099E011D185E266907A8ab60DAD2D</td>
+                <td><span class="risk-badge risk-critical">Critical</span></td>
+              </tr>
+              <tr>
+                <td><strong>USDC Gateway (L1)</strong></td>
+                <td>Ethereum L1</td>
+                <td class="addr">0xf1AF3b23DE0A5Ca3CAb7261CB0061C0D779A5c7B</td>
+                <td><span class="risk-badge risk-high">High</span></td>
+              </tr>
+              <tr>
+                <td><strong>Lido Gateway (L1)</strong></td>
+                <td>Ethereum L1</td>
+                <td class="addr">0x6625C6332c9F91F2D27c304E729B86db87A3f504</td>
+                <td><span class="risk-badge risk-high">High</span></td>
+              </tr>
+              <tr>
+                <td><strong>ScrollOwner</strong></td>
+                <td>Ethereum L1</td>
+                <td class="addr">0x798576400F7D662961BA15C6b3F3d813447a26a6</td>
+                <td><span class="risk-badge risk-medium">Medium</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="vuln-classes">
+        <h2 class="section-title">Vulnerability Classes</h2>
+        <p class="section-text">The following vulnerability classes are of primary interest for Scroll's smart contract security research:</p>
+        <div class="vuln-grid">
+          <div class="vuln-card">
+            <div class="vuln-icon">🔁</div>
+            <h4>Reentrancy Attacks</h4>
+            <p>Cross-contract reentrancy vulnerabilities in bridge message execution or token gateway callbacks that could allow an attacker to drain funds or double-spend bridge messages. Pay particular attention to the ScrollMessenger execute flow and gateway deposit/withdraw sequences.</p>
+          </div>
+          <div class="vuln-card">
+            <div class="vuln-icon">🌉</div>
+            <h4>Bridge Fund Drain</h4>
+            <p>Any vulnerability allowing unauthorized withdrawal of funds locked in L1 bridge contracts, including manipulation of message proof verification, replay attacks on cross-domain messages, or bypassing the finalization delay for L2→L1 withdrawals.</p>
+          </div>
+          <div class="vuln-card">
+            <div class="vuln-icon">🔐</div>
+            <h4>Proof Forgery</h4>
+            <p>Vulnerabilities in the ZkEvmVerifier contract or its underlying cryptographic circuits that would allow an attacker to submit an invalid batch proof that gets accepted by the rollup contract, potentially enabling arbitrary state root manipulation.</p>
+          </div>
+          <div class="vuln-card">
+            <div class="vuln-icon">🛡️</div>
+            <h4>Access Control Bypass</h4>
+            <p>Missing or incorrectly implemented access control in privileged functions of the ScrollChain, ScrollOwner, or gateway contracts — including unauthorized calls to upgrade functions, owner-only configuration changes, or emergency pause mechanisms.</p>
+          </div>
+          <div class="vuln-card">
+            <div class="vuln-icon">🔢</div>
+            <h4>Integer Overflow / Underflow</h4>
+            <p>Arithmetic vulnerabilities in token amount calculations, fee computations, nonce tracking, or batch size limits that could result in fund loss, unauthorized minting, or protocol invariant violations not caught by Solidity's built-in overflow protection.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="rewards">
+        <h2 class="section-title">Reward Calculation for Smart Contracts</h2>
+        <p class="section-text">Smart contract rewards are calculated based on the funds directly at risk from the reported vulnerability:</p>
+        <div class="reward-calc-grid">
+          <div class="reward-calc-card critical-card">
+            <h4>Critical Severity</h4>
+            <p>Reward is based on 10% of the funds directly affected by the vulnerability at time of report submission.</p>
+            <div class="formula">Reward = 10% × Funds at Risk</div>
+            <div class="max-amount">Max: $250,000</div>
+            <p style="margin-top:10px;">Example: if the vulnerability could drain $1M from the bridge, the reward would be $100,000.</p>
+          </div>
+          <div class="reward-calc-card high-card">
+            <h4>High Severity</h4>
+            <p>Reward is based on 100% of funds affected by the first attack vector (repeatable attack limitations apply).</p>
+            <div class="formula">Reward = 100% × First Attack Funds</div>
+            <div class="max-amount">Max: $20,000</div>
+            <p style="margin-top:10px;">Repeatable attack limitation: only the first possible attack is considered if the contract can be upgraded, paused, or killed after the first exploit.</p>
+          </div>
+        </div>
+
+        <div style="background:#191919; border:1px solid #374151; border-radius:5px; padding:20px; margin-top:16px;">
+          <h3 style="color:#fff; font-size:15px; font-weight:600; margin-bottom:10px;">Repeatable Attack Limitation</h3>
+          <p style="color:#9CA3AF; font-size:14px;">If a vulnerability enables an attack that can be repeated multiple times, but the attacked contract is upgradeable, pausable, or the operator can intervene after the first occurrence, only the funds lost in the first iteration of the attack are used for reward calculation. This prevents inflated reward claims based on theoretical repeated exploitation.</p>
+        </div>
+      </section>
+
+      <section class="section" id="poc">
+        <h2 class="section-title">PoC Requirements</h2>
+        <p class="section-text">A working Proof of Concept is required for Critical, High, and Medium severity smart contract reports. PoCs must be runnable Foundry or Hardhat tests.</p>
+
+        <div class="warning-box">
+          <p><strong>AI-generated reports without a working, runnable PoC are not accepted</strong> and will be closed without review. The PoC must demonstrate the actual vulnerability, not a theoretical description of it.</p>
+        </div>
+
+        <ul class="poc-req-list" style="margin-top:16px;">
+          <li>Must be a complete, standalone Foundry test (preferred) or Hardhat test</li>
+          <li>Must fork mainnet or Scroll Sepolia — no mock-only tests that don't demonstrate real contract behavior</li>
+          <li>Must clearly show the vulnerability trigger and the resulting impact (fund drain, state corruption, etc.)</li>
+          <li>Must include instructions for running the test from a clean environment</li>
+          <li>Must produce clear test output showing the exploit succeeding</li>
+        </ul>
+
+        <h3 class="subsection-title">Minimal Foundry PoC Template</h3>
+        <div class="code-block">
+<span class="comment">// SPDX-License-Identifier: MIT</span>
+<span class="keyword">pragma</span> solidity ^0.8.20;
+
+<span class="keyword">import</span> <span class="string">"forge-std/Test.sol"</span>;
+<span class="keyword">import</span> <span class="string">"forge-std/console.sol"</span>;
+
+<span class="comment">// Interface for the target contract</span>
+<span class="keyword">interface</span> IL1ScrollMessenger {
+    <span class="fn">function sendMessage</span>(address target, uint256 value, bytes calldata message, uint256 gasLimit) external payable;
+    <span class="fn">function relayMessageWithProof</span>(address from, address to, uint256 value, uint256 nonce, bytes calldata message, ...) external;
+}
+
+<span class="keyword">contract</span> ScrollBridgeExploitTest <span class="keyword">is</span> Test {
+    IL1ScrollMessenger constant messenger = IL1ScrollMessenger(
+        0x6774Bcbd5ceCeF1336b5300fb5186a12DDD8b367
+    );
+
+    <span class="fn">function</span> setUp() <span class="keyword">public</span> {
+        <span class="comment">// Fork Scroll mainnet at relevant block</span>
+        vm.createSelectFork(<span class="string">"https://rpc.scroll.io"</span>);
+    }
+
+    <span class="fn">function</span> testExploit() <span class="keyword">public</span> {
+        uint256 victimFundsBefore = address(messenger).balance;
+        console.log(<span class="string">"Bridge balance before:"</span>, victimFundsBefore);
+
+        <span class="comment">// [YOUR EXPLOIT LOGIC HERE]</span>
+        <span class="comment">// Demonstrate the vulnerability and capture the impact</span>
+
+        uint256 victimFundsAfter = address(messenger).balance;
+        console.log(<span class="string">"Bridge balance after:"</span>, victimFundsAfter);
+
+        <span class="comment">// Assert the exploit succeeded</span>
+        assertGt(victimFundsBefore, victimFundsAfter, <span class="string">"Funds were not drained"</span>);
+    }
+}
+        </div>
+
+        <p class="section-text">Run the PoC with: <code style="background:#191919; padding:2px 8px; border-radius:4px; font-size:13px; color:#EEB940;">forge test --match-test testExploit -vvv</code></p>
+      </section>
+
+    </main>
+
+    <aside class="sidebar">
+      <div class="sidebar-card">
+        <h3>Contract Rewards</h3>
+        <div class="reward-row">
+          <span class="reward-tier-name">Critical</span>
+          <span style="color:#f87171; font-weight:600; font-size:14px;">Up to $250,000</span>
+        </div>
+        <div class="reward-row">
+          <span class="reward-tier-name">High</span>
+          <span style="color:#fb923c; font-weight:600; font-size:14px;">Up to $20,000</span>
+        </div>
+        <div class="reward-row">
+          <span class="reward-tier-name">Medium</span>
+          <span style="color:#EEB940; font-weight:600; font-size:14px;">Up to $5,000</span>
+        </div>
+        <div class="reward-row">
+          <span class="reward-tier-name">Low</span>
+          <span style="color:#9CA3AF; font-weight:600; font-size:14px;">Up to $1,000</span>
+        </div>
+      </div>
+      <div class="sidebar-card">
+        <h3>Contracts in Scope</h3>
+        <div style="text-align:center; padding:8px 0;">
+          <div style="font-size:32px; font-weight:700; color:#EEB940;">9</div>
+          <div style="font-size:13px; color:#9CA3AF;">In-scope contracts</div>
+        </div>
+      </div>
+      <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener" style="display:block; text-align:center; border-radius:5px; padding:14px 24px; font-size:15px;">
+        Submit Report →
+      </a>
+      <div class="sidebar-card">
+        <h3>Related Pages</h3>
+        <a href="mainnet.html" class="sidebar-link">Mainnet</a>
+        <a href="rewards.html" class="sidebar-link">Rewards</a>
+        <a href="documentation.html" class="sidebar-link">Audit Reports</a>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a href="index.html" class="header-logo" style="display:inline-flex; margin-bottom:12px;">
+            <div class="logo-icon">S</div>
+            <span class="logo-text">Scroll Bug Bounty</span>
+          </a>
+          <p>Securing the zkEVM frontier. Report vulnerabilities, earn rewards, help protect billions in bridged assets.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Program</h4>
+          <a href="index.html">Overview</a>
+          <a href="mainnet.html">Mainnet</a>
+          <a href="testnet.html">Testnet</a>
+        </div>
+        <div class="footer-col">
+          <h4>Assets</h4>
+          <a href="smart-contracts.html">Smart Contracts</a>
+          <a href="mainnet.html#blockchain">Blockchain/DLT</a>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <a href="documentation.html">Documentation</a>
+          <a href="rewards.html">Rewards</a>
+          <a href="https://github.com/scroll-tech" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 Scroll Bug Bounty · Powered by Immunefi</p>
+        <a href="#">Privacy Policy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

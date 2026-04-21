@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scroll Bug Bounty | Documentation</title>
+  <link rel="stylesheet" href="13svqqn_tv061.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d0d; color: #fff; font-family: Rubik, ui-sans-serif, system-ui, sans-serif; line-height: 1.6; }
+
+    .site-header { position: sticky; top: 0; z-index: 100; background: #0d0d0d; border-bottom: 1px solid #374151; }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 70px; }
+    .header-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .logo-icon { width: 36px; height: 36px; background: #EEB940; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #000; flex-shrink: 0; }
+    .logo-text { font-size: 17px; font-weight: 600; color: #fff; white-space: nowrap; }
+    .site-nav { display: flex; align-items: center; gap: 28px; }
+    .nav-link { color: #9CA3AF; text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.2s; white-space: nowrap; }
+    .nav-link:hover { color: #fff; }
+    .nav-link.active { color: #EEB940; border-bottom: 2px solid #EEB940; padding-bottom: 2px; }
+    .btn-submit { background: #EEB940; color: #000; border: none; border-radius: 9999px; padding: 8px 24px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; transition: background 0.2s; }
+    .btn-submit:hover { background: #D97706; }
+    .hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; background: none; border: none; padding: 4px; }
+    .hamburger span { display: block; width: 24px; height: 2px; background: #fff; border-radius: 2px; }
+    .mobile-nav { display: none; position: fixed; top: 70px; left: 0; right: 0; background: #0d0d0d; border-bottom: 1px solid #374151; z-index: 99; padding: 16px 24px; flex-direction: column; gap: 16px; }
+    .mobile-nav.open { display: flex; }
+
+    .page-hero { background: linear-gradient(180deg, #0d0d0d 0%, #111827 100%); padding: 60px 24px 48px; border-bottom: 1px solid #374151; }
+    .page-hero-inner { max-width: 1200px; margin: 0 auto; }
+    .page-hero .breadcrumb { color: #9CA3AF; font-size: 13px; margin-bottom: 16px; }
+    .page-hero .breadcrumb a { color: #9CA3AF; text-decoration: none; }
+    .page-hero .breadcrumb a:hover { color: #EEB940; }
+    .page-hero h1 { font-size: clamp(24px, 4vw, 40px); font-weight: 700; color: #fff; margin-bottom: 12px; }
+    .page-hero p { color: #9CA3AF; font-size: 16px; max-width: 700px; }
+
+    .main-wrapper { max-width: 1200px; margin: 0 auto; padding: 48px 24px; display: grid; grid-template-columns: 1fr 300px; gap: 40px; align-items: start; }
+    .content-col { min-width: 0; }
+    .sidebar { position: sticky; top: 90px; display: flex; flex-direction: column; gap: 16px; }
+
+    .section { margin-bottom: 48px; }
+    .section-title { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #374151; }
+    .section-text { color: #9CA3AF; font-size: 15px; margin-bottom: 16px; }
+    .subsection-title { font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 12px; margin-top: 28px; }
+
+    .doc-cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .doc-card { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 20px; text-decoration: none; transition: border-color 0.2s; display: block; }
+    .doc-card:hover { border-color: #EEB940; }
+    .doc-card .icon { font-size: 24px; margin-bottom: 10px; }
+    .doc-card h4 { color: #fff; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .doc-card p { color: #9CA3AF; font-size: 13px; line-height: 1.5; }
+    .doc-card .link { color: #EEB940; font-size: 12px; margin-top: 10px; display: block; }
+
+    .code-block { background: #111; border: 1px solid #374151; border-radius: 5px; padding: 20px; margin: 16px 0; font-family: monospace; font-size: 13px; color: #9CA3AF; overflow-x: auto; line-height: 1.8; }
+    .code-block .comment { color: #4B5563; }
+    .code-block .cmd { color: #EEB940; }
+
+    .prereq-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+    .prereq-item { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 14px; text-align: center; }
+    .prereq-item .prereq-name { color: #fff; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .prereq-item .prereq-version { color: #EEB940; font-size: 12px; font-family: monospace; }
+
+    .audit-section { margin-bottom: 24px; }
+    .audit-org-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .audit-org-badge { background: #191919; border: 1px solid #374151; border-radius: 9999px; padding: 3px 12px; font-size: 12px; color: #9CA3AF; font-weight: 600; }
+    .audit-count-badge { background: rgba(238,185,64,0.1); border: 1px solid rgba(238,185,64,0.3); border-radius: 9999px; padding: 3px 10px; font-size: 11px; color: #EEB940; }
+    .audit-list { list-style: none; padding: 0; }
+    .audit-list li { padding: 10px 0; border-bottom: 1px solid #374151; }
+    .audit-list li:last-child { border-bottom: none; }
+    .audit-list a { color: #EEB940; text-decoration: none; font-size: 14px; }
+    .audit-list a:hover { text-decoration: underline; }
+    .audit-list .audit-date { color: #9CA3AF; font-size: 12px; margin-top: 2px; }
+
+    .warning-note { background: rgba(238,185,64,0.07); border: 1px solid rgba(238,185,64,0.25); border-radius: 5px; padding: 16px 20px; margin: 16px 0; }
+    .warning-note p { color: #fcd34d; font-size: 14px; }
+
+    .sidebar-card { background: #191919; border: 1px solid #374151; border-radius: 5px; padding: 20px; }
+    .sidebar-card h3 { color: #fff; font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+    .sidebar-link { display: block; color: #9CA3AF; text-decoration: none; font-size: 14px; padding: 8px 0; border-bottom: 1px solid #374151; transition: color 0.2s; }
+    .sidebar-link:last-child { border-bottom: none; }
+    .sidebar-link:hover { color: #EEB940; }
+
+    footer { background: #0d0d0d; border-top: 1px solid #374151; padding: 64px 24px 32px; margin-top: 40px; }
+    .footer-inner { max-width: 1200px; margin: 0 auto; }
+    .footer-top { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 48px; }
+    .footer-brand p { color: #9CA3AF; font-size: 14px; margin-top: 12px; max-width: 260px; }
+    .footer-col h4 { color: #fff; font-size: 12px; font-weight: 600; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.1em; }
+    .footer-col a { display: block; color: #9CA3AF; text-decoration: none; font-size: 14px; margin-bottom: 10px; transition: color 0.2s; }
+    .footer-col a:hover { color: #EEB940; }
+    .footer-bottom { border-top: 1px solid #374151; padding-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .footer-bottom p { color: #9CA3AF; font-size: 13px; }
+    .footer-bottom a { color: #9CA3AF; text-decoration: none; }
+    .footer-bottom a:hover { color: #EEB940; }
+
+    @media (max-width: 1024px) { .main-wrapper { grid-template-columns: 1fr; } .sidebar { position: static; } }
+    @media (max-width: 768px) { .site-nav, .btn-submit { display: none; } .hamburger { display: flex; } .doc-cards-grid { grid-template-columns: 1fr; } .prereq-list { grid-template-columns: 1fr 1fr; } .footer-top { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 480px) { .prereq-list { grid-template-columns: 1fr; } .footer-top { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="header-logo">
+        <div class="logo-icon">S</div>
+        <span class="logo-text">Scroll Bug Bounty</span>
+      </a>
+      <nav class="site-nav">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="mainnet.html" class="nav-link">Mainnet</a>
+        <a href="testnet.html" class="nav-link">Testnet</a>
+        <a href="smart-contracts.html" class="nav-link">Smart Contracts</a>
+        <a href="rewards.html" class="nav-link">Rewards</a>
+        <a href="documentation.html" class="nav-link active">Documentation</a>
+      </nav>
+      <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener">Submit Report</a>
+      <button class="hamburger" onclick="document.getElementById('mobileNav').classList.toggle('open')" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+  <nav class="mobile-nav" id="mobileNav">
+    <a href="index.html" class="nav-link">Overview</a>
+    <a href="mainnet.html" class="nav-link">Mainnet</a>
+    <a href="testnet.html" class="nav-link">Testnet</a>
+    <a href="smart-contracts.html" class="nav-link">Smart Contracts</a>
+    <a href="rewards.html" class="nav-link">Rewards</a>
+    <a href="documentation.html" class="nav-link active">Documentation</a>
+    <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener" style="text-align:center; margin-top:8px;">Submit Report</a>
+  </nav>
+
+  <div class="page-hero">
+    <div class="page-hero-inner">
+      <p class="breadcrumb"><a href="index.html">Overview</a> / Documentation</p>
+      <h1>Documentation &amp; Resources</h1>
+      <p>Scroll maintains comprehensive technical documentation for developers and security researchers. Understanding Scroll's architecture is essential for impactful security research.</p>
+    </div>
+  </div>
+
+  <div class="main-wrapper">
+    <main class="content-col">
+
+      <section class="section" id="overview">
+        <h2 class="section-title">Documentation Overview</h2>
+        <p class="section-text">
+          Scroll maintains comprehensive technical documentation covering every layer of the protocol stack — from the zkEVM circuit design to the Ethereum L1 rollup contracts. All documentation is publicly available and forms the foundation for meaningful security research. Researchers are strongly encouraged to review the architecture documentation before submitting reports, as understanding the intended design is critical for correctly assessing vulnerability impact.
+        </p>
+        <p class="section-text">
+          The Scroll technical documentation is available at <a href="https://scroll.io" target="_blank" rel="noopener" style="color:#EEB940;">scroll.io</a> and <a href="https://docs.scroll.io" target="_blank" rel="noopener" style="color:#EEB940;">docs.scroll.io</a>. The source code is publicly available at <a href="https://github.com/scroll-tech" target="_blank" rel="noopener" style="color:#EEB940;">github.com/scroll-tech</a>. Researchers should also review all completed audit reports listed below, as any vulnerabilities already described in those reports are not eligible for bounty rewards.
+        </p>
+      </section>
+
+      <section class="section" id="references">
+        <h2 class="section-title">Key Technical References</h2>
+        <p class="section-text">Use these resources to understand Scroll's architecture and identify the most impactful attack surfaces:</p>
+        <div class="doc-cards-grid">
+          <a href="https://docs.scroll.io/en/technology/" class="doc-card" target="_blank" rel="noopener">
+            <div class="icon">🏗️</div>
+            <h4>Scroll Architecture Docs</h4>
+            <p>High-level overview of the Scroll zkEVM Layer 2 architecture, component interactions, and design philosophy.</p>
+            <span class="link">docs.scroll.io/en/technology/ →</span>
+          </a>
+          <a href="https://docs.scroll.io/en/technology/zkevm/zkevm-overview/" class="doc-card" target="_blank" rel="noopener">
+            <div class="icon">🔐</div>
+            <h4>zkEVM Design</h4>
+            <p>Deep dive into Scroll's zkEVM circuit design, constraint system, proof generation, and EVM opcode coverage.</p>
+            <span class="link">docs.scroll.io/en/technology/zkevm/ →</span>
+          </a>
+          <a href="https://docs.scroll.io/en/technology/bridge/cross-domain-messaging/" class="doc-card" target="_blank" rel="noopener">
+            <div class="icon">🌉</div>
+            <h4>Bridge Architecture</h4>
+            <p>Technical documentation for Scroll's L1↔L2 message passing, token gateways, and bridge security model.</p>
+            <span class="link">docs.scroll.io/en/technology/bridge/ →</span>
+          </a>
+          <a href="https://docs.scroll.io/en/technology/sequencer/execution-node/" class="doc-card" target="_blank" rel="noopener">
+            <div class="icon">⚙️</div>
+            <h4>Sequencer Design</h4>
+            <p>How the Scroll sequencer collects, orders, and batches transactions for submission to Ethereum L1.</p>
+            <span class="link">docs.scroll.io/en/technology/sequencer/ →</span>
+          </a>
+          <a href="https://docs.scroll.io/en/technology/chain/zktrie/" class="doc-card" target="_blank" rel="noopener">
+            <div class="icon">🌳</div>
+            <h4>ZKTrie Specification</h4>
+            <p>Specification of Scroll's ZK-friendly sparse Merkle trie used for state representation in the zkEVM.</p>
+            <span class="link">docs.scroll.io/en/technology/chain/zktrie/ →</span>
+          </a>
+          <a href="https://docs.scroll.io/en/developers/developer-quickstart/" class="doc-card" target="_blank" rel="noopener">
+            <div class="icon">🔌</div>
+            <h4>JSON-RPC API Reference</h4>
+            <p>Scroll's Ethereum-compatible JSON-RPC API reference, including any Scroll-specific extensions and deviations.</p>
+            <span class="link">docs.scroll.io/en/developers/ →</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="section" id="setup">
+        <h2 class="section-title">Security Research Setup</h2>
+        <p class="section-text">To set up a local Scroll development environment for security research, follow these steps:</p>
+
+        <h3 class="subsection-title">Prerequisites</h3>
+        <div class="prereq-list">
+          <div class="prereq-item">
+            <div class="prereq-name">Go</div>
+            <div class="prereq-version">v1.21+</div>
+          </div>
+          <div class="prereq-item">
+            <div class="prereq-name">Docker</div>
+            <div class="prereq-version">v24+</div>
+          </div>
+          <div class="prereq-item">
+            <div class="prereq-name">Foundry</div>
+            <div class="prereq-version">latest</div>
+          </div>
+          <div class="prereq-item">
+            <div class="prereq-name">Node.js</div>
+            <div class="prereq-version">v18+</div>
+          </div>
+          <div class="prereq-item">
+            <div class="prereq-name">Rust</div>
+            <div class="prereq-version">v1.75+</div>
+          </div>
+          <div class="prereq-item">
+            <div class="prereq-name">Git</div>
+            <div class="prereq-version">v2.40+</div>
+          </div>
+        </div>
+
+        <h3 class="subsection-title">Clone and Build</h3>
+        <div class="code-block">
+          <span class="comment"># Clone the Scroll monorepo</span><br>
+          <span class="cmd">git clone https://github.com/scroll-tech/scroll</span><br>
+          <span class="cmd">cd scroll</span><br><br>
+          <span class="comment"># Start the full local Scroll stack with Docker</span><br>
+          <span class="cmd">make docker</span><br><br>
+          <span class="comment"># Or run individual components</span><br>
+          <span class="cmd">make l2geth</span>    <span class="comment"># Start the L2 execution node</span><br>
+          <span class="cmd">make coordinator</span> <span class="comment"># Start the proof coordinator</span><br>
+          <span class="cmd">make bridge</span>     <span class="comment"># Start the bridge relayer</span>
+        </div>
+
+        <h3 class="subsection-title">Environment Variables</h3>
+        <div class="code-block">
+          <span class="comment"># Required environment variables for local development</span><br>
+          <span class="cmd">L1_RPC_ENDPOINT</span>=https://ethereum-sepolia.publicnode.com<br>
+          <span class="cmd">L2_RPC_ENDPOINT</span>=http://localhost:8545<br>
+          <span class="cmd">COORDINATOR_URL</span>=http://localhost:9090<br>
+          <span class="cmd">CHAIN_ID</span>=534351<br>
+          <span class="cmd">DEPLOYER_PRIVATE_KEY</span>=&lt;your-test-key&gt;<br><br>
+          <span class="comment"># Copy from .env.example</span><br>
+          <span class="cmd">cp .env.example .env</span>
+        </div>
+      </section>
+
+      <section class="section" id="audits">
+        <h2 class="section-title">Audit Reports</h2>
+        <p class="section-text">The following security audits have been completed for Scroll. Any unfixed vulnerabilities described in these reports are <strong style="color:#f87171;">NOT eligible</strong> for bounty rewards under this program.</p>
+        <div class="warning-note">
+          <p>⚠ If you discover a vulnerability that matches a finding in one of these audit reports, your report will be marked as a duplicate and will not receive a reward, even if the finding is still unpatched.</p>
+        </div>
+
+        <div class="audit-section" style="margin-top:24px;">
+          <div class="audit-org-header">
+            <span class="audit-org-badge">Trail of Bits</span>
+            <span class="audit-count-badge">4 reports</span>
+          </div>
+          <ul class="audit-list">
+            <li>
+              <a href="https://github.com/trailofbits/publications/blob/master/reviews/2023-05-scroll-zktrie-securityreview.pdf" target="_blank" rel="noopener">ZKTrie Security Review</a>
+              <div class="audit-date">May 2023</div>
+            </li>
+            <li>
+              <a href="https://github.com/trailofbits/publications/blob/master/reviews/2023-08-scroll-l2geth-securityreview.pdf" target="_blank" rel="noopener">L2Geth Security Review</a>
+              <div class="audit-date">August 2023</div>
+            </li>
+            <li>
+              <a href="https://github.com/trailofbits/publications/blob/master/reviews/2024-02-scroll-blob-securityreview.pdf" target="_blank" rel="noopener">Blob / EIP-4844 Integration Review</a>
+              <div class="audit-date">February 2024</div>
+            </li>
+            <li>
+              <a href="https://github.com/trailofbits/publications/blob/master/reviews/2025-01-scroll-euclid-securityreview.pdf" target="_blank" rel="noopener">Euclid Upgrade Security Review (Phase 1 &amp; 2)</a>
+              <div class="audit-date">January–April 2025</div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="audit-section">
+          <div class="audit-org-header">
+            <span class="audit-org-badge">OpenZeppelin</span>
+            <span class="audit-count-badge">10 reports</span>
+          </div>
+          <ul class="audit-list">
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-bridge-audit" target="_blank" rel="noopener">Scroll Bridge Audit</a>
+              <div class="audit-date">2023</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-contracts-audit" target="_blank" rel="noopener">Scroll Contracts Audit</a>
+              <div class="audit-date">2023</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-l1-contracts-audit" target="_blank" rel="noopener">L1 Contracts Audit</a>
+              <div class="audit-date">2023</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-gateway-audit" target="_blank" rel="noopener">Gateway Contracts Audit</a>
+              <div class="audit-date">2023</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-usdc-gateway-audit" target="_blank" rel="noopener">USDC Gateway Audit</a>
+              <div class="audit-date">2024</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-lido-gateway-audit" target="_blank" rel="noopener">Lido Gateway Audit</a>
+              <div class="audit-date">2024</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-rollup-audit" target="_blank" rel="noopener">Rollup Contract Audit</a>
+              <div class="audit-date">2024</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-verifier-audit" target="_blank" rel="noopener">ZkEVM Verifier Audit</a>
+              <div class="audit-date">2024</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-owner-audit" target="_blank" rel="noopener">ScrollOwner Multisig Audit</a>
+              <div class="audit-date">2024</div>
+            </li>
+            <li>
+              <a href="https://blog.openzeppelin.com/scroll-euclid-audit" target="_blank" rel="noopener">Euclid Upgrade Audit</a>
+              <div class="audit-date">2025</div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="audit-section">
+          <div class="audit-org-header">
+            <span class="audit-org-badge">Zellic</span>
+            <span class="audit-count-badge">3 reports</span>
+          </div>
+          <ul class="audit-list">
+            <li>
+              <a href="https://github.com/Zellic/publications/blob/master/Scroll%20zkEVM%20-%20Zellic%20Audit%20Report.pdf" target="_blank" rel="noopener">Scroll zkEVM Audit Report</a>
+              <div class="audit-date">2023</div>
+            </li>
+            <li>
+              <a href="https://github.com/Zellic/publications/blob/master/Scroll%20ZK%20Circuits%20-%20Zellic%20Audit%20Report.pdf" target="_blank" rel="noopener">Scroll ZK Circuits Audit Report</a>
+              <div class="audit-date">2024</div>
+            </li>
+            <li>
+              <a href="https://github.com/Zellic/publications/blob/master/Scroll%20Circuits%20Pt.%202%20-%20Zellic%20Audit%20Report.pdf" target="_blank" rel="noopener">Scroll ZK Circuits Pt. 2 Audit Report</a>
+              <div class="audit-date">2024</div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+    </main>
+
+    <aside class="sidebar">
+      <div class="sidebar-card">
+        <h3>Official Docs</h3>
+        <a href="https://scroll.io" class="sidebar-link" target="_blank" rel="noopener">scroll.io</a>
+        <a href="https://docs.scroll.io" class="sidebar-link" target="_blank" rel="noopener">docs.scroll.io</a>
+        <a href="https://github.com/scroll-tech" class="sidebar-link" target="_blank" rel="noopener">github.com/scroll-tech</a>
+      </div>
+      <div class="sidebar-card">
+        <h3>Audit Summary</h3>
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between;"><span style="color:#9CA3AF;">Trail of Bits</span><span style="color:#EEB940;">4 reports</span></div>
+          <div style="display:flex; justify-content:space-between;"><span style="color:#9CA3AF;">OpenZeppelin</span><span style="color:#EEB940;">10 reports</span></div>
+          <div style="display:flex; justify-content:space-between;"><span style="color:#9CA3AF;">Zellic</span><span style="color:#EEB940;">3 reports</span></div>
+        </div>
+      </div>
+      <a href="https://immunefi.com/bug-bounty/scroll/" class="btn-submit" target="_blank" rel="noopener" style="display:block; text-align:center; border-radius:5px; padding:14px 24px; font-size:15px;">
+        Submit Report →
+      </a>
+      <div class="sidebar-card">
+        <h3>Related Pages</h3>
+        <a href="index.html" class="sidebar-link">Overview</a>
+        <a href="mainnet.html" class="sidebar-link">Mainnet</a>
+        <a href="smart-contracts.html" class="sidebar-link">Smart Contracts</a>
+        <a href="rewards.html" class="sidebar-link">Rewards</a>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a href="index.html" class="header-logo" style="display:inline-flex; margin-bottom:12px;">
+            <div class="logo-icon">S</div>
+            <span class="logo-text">Scroll Bug Bounty</span>
+          </a>
+          <p>Securing the zkEVM frontier. Report vulnerabilities, earn rewards, help protect billions in bridged assets.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Program</h4>
+          <a href="index.html">Overview</a>
+          <a href="mainnet.html">Mainnet</a>
+          <a href="testnet.html">Testnet</a>
+        </div>
+        <div class="footer-col">
+          <h4>Assets</h4>
+          <a href="smart-contracts.html">Smart Contracts</a>
+          <a href="mainnet.html#blockchain">Blockchain/DLT</a>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <a href="documentation.html">Documentation</a>
+          <a href="rewards.html">Rewards</a>
+          <a href="https://github.com/scroll-tech" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 Scroll Bug Bounty · Powered by Immunefi</p>
+        <a href="#">Privacy Policy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
